@@ -7,6 +7,10 @@ on:
         description: "Number of tasks (empty = all tasks)"
         required: false
         default: ""
+      task_id:
+        description: "Task ID (empty = all tasks)"
+        required: false
+        default: ""
 
 jobs:
   terminal-bench-model:
@@ -36,11 +40,14 @@ jobs:
         env:
           PYTHONPATH: ${{ github.workspace }}
         run: |
+          args=()
           if [ -n "${{ inputs.n_tasks }}" ]; then
-            tb run -d terminal-bench-core==0.1.1 --agent-import-path xingchi_codex_agent:XingchiCodexAgent --model openai/gpt-6.1-sol --n-tasks "${{ inputs.n_tasks }}"
-          else
-            tb run -d terminal-bench-core==0.1.1 --agent-import-path xingchi_codex_agent:XingchiCodexAgent --model openai/gpt-6.1-sol
+            args+=(--n-tasks "${{ inputs.n_tasks }}")
           fi
+          if [ -n "${{ inputs.task_id }}" ]; then
+            args+=(--task-id "${{ inputs.task_id }}")
+          fi
+          tb run -d terminal-bench-core==0.1.1 --agent-import-path xingchi_codex_agent:XingchiCodexAgent --model openai/gpt-6.1-sol "${args[@]}"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
