@@ -1,0 +1,48 @@
+name: Terminal-Bench model benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      n_tasks:
+        description: "Number of tasks (empty = all tasks)"
+        required: false
+        default: "1"
+
+jobs:
+  terminal-bench-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      OPENAI_API_KEY: ${{ secrets.XINGCHI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check secret exists
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "XINGCHI_API_KEY secret is missing"
+            exit 1
+          fi
+          echo "Secret present (value not printed)"
+      - name: Check Docker
+        run: docker --version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Terminal-Bench
+        run: pip install terminal-bench==0.2.18
+      - name: Verify harness
+        run: tb --help
+      - name: Run model benchmark
+        run: |
+          if [ -n "${{ inputs.n_tasks }}" ]; then
+            tb run -d terminal-bench-core==0.1.1 --agent-import-path xingchi_codex_agent:XingchiCodexAgent --model openai/gpt-6.1-sol --n-tasks "${{ inputs.n_tasks }}"
+          else
+            tb run -d terminal-bench-core==0.1.1 --agent-import-path xingchi_codex_agent:XingchiCodexAgent --model openai/gpt-6.1-sol
+          fi
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-bench-model-results
+          path: runs/
+          if-no-files-found: ignore
