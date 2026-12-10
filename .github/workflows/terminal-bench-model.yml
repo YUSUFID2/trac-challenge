@@ -33,6 +33,8 @@ jobs:
       - name: Verify harness
         run: tb --help
       - name: Run model benchmark
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           if [ -n "${{ inputs.n_tasks }}" ]; then
             tb run -d terminal-bench-core==0.1.1 --agent-import-path xingchi_codex_agent:XingchiCodexAgent --model openai/gpt-6.1-sol --n-tasks "${{ inputs.n_tasks }}"
