@@ -65,7 +65,7 @@ class XingchiCodexAgent(CodexAgent):
                     "timeout 300 codex exec --config 'approval_policy=\"never\"' "
                     "--sandbox danger-full-access "
                     "--skip-git-repo-check "
-                    f"--model {self._model_name} "
+                    f"--model gpt-6.1-sol "
                     "-- "
                     f"{escaped_instruction}" " < /dev/null"
                 ),
