@@ -47,7 +47,7 @@ class XingchiCodexAgent(CodexAgent):
             'env_key = "OPENAI_API_KEY"\n'
             'wire_api = "responses"\n'
         )
-        write_config = "mkdir -p ~/.codex && rm -f ~/.codex/auth.json && printf '%s' '" + config.replace(chr(10), chr(92)+'n') + "' > ~/.codex/config.toml"
+        write_config = "mkdir -p ~/.codex && rm -f ~/.codex/auth.json && printf '%b' '" + config.replace(chr(10), chr(92)+'n') + "' > ~/.codex/config.toml"
         return [
             TerminalCommand(
                 command=write_config,
