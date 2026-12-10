@@ -6,7 +6,7 @@ on:
       n_tasks:
         description: "Number of tasks (empty = all tasks)"
         required: false
-        default: "1"
+        default: ""
 
 jobs:
   terminal-bench-model:
