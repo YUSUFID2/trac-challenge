@@ -62,7 +62,7 @@ class XingchiCodexAgent(CodexAgent):
             ),
             TerminalCommand(
                 command=(
-                    "codex exec "
+                    "timeout 150 codex exec "
                     "--sandbox danger-full-access "
                     "--skip-git-repo-check "
                     f"--model {self._model_name} "
@@ -70,7 +70,7 @@ class XingchiCodexAgent(CodexAgent):
                     f"{escaped_instruction}"
                 ),
                 min_timeout_sec=0.0,
-                max_timeout_sec=float("inf"),
+                max_timeout_sec=320.0,
                 block=True,
                 append_enter=True,
             ),
