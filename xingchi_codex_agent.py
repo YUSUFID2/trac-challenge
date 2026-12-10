@@ -62,12 +62,12 @@ class XingchiCodexAgent(CodexAgent):
             ),
             TerminalCommand(
                 command=(
-                    "timeout 150 codex exec "
+                    "timeout 300 codex exec --config 'approval_policy=\"never\"' "
                     "--sandbox danger-full-access "
                     "--skip-git-repo-check "
                     f"--model {self._model_name} "
                     "-- "
-                    f"{escaped_instruction}"
+                    f"{escaped_instruction}" " < /dev/null"
                 ),
                 min_timeout_sec=0.0,
                 max_timeout_sec=320.0,
