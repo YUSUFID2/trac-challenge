@@ -22,4 +22,4 @@ jobs:
       - name: List datasets
         run: tb datasets list
       - name: Run one oracle task
-        run: tb run -d terminal-bench-core --agent oracle --n-tasks 1
+        run: tb run -d terminal-bench-core==0.1.1 --agent oracle --n-tasks 1
