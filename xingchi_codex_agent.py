@@ -48,7 +48,7 @@ class XingchiCodexAgent(CodexAgent):
             'wire_api = "responses"\n'
         )
         write_config = (
-            "mkdir -p ~/.codex && cat > ~/.codex/config.toml <<'EOF'\n"
+            "mkdir -p ~/.codex && rm -f ~/.codex/auth.json && cat > ~/.codex/config.toml <<'EOF'\n"
             + config
             + "EOF"
         )
