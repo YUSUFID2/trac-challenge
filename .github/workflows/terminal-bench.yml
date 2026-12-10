@@ -1,0 +1,25 @@
+name: terminal-bench
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/terminal-bench.yml
+jobs:
+  terminal-bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker check
+        run: docker version
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Terminal-Bench
+        run: pip install terminal-bench==0.2.18
+      - name: Verify harness
+        run: tb --help
+      - name: List datasets
+        run: tb datasets list
+      - name: Run one oracle task
+        run: tb run -d terminal-bench-core --agent oracle --n-tasks 1
