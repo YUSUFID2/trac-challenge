@@ -25,4 +25,4 @@ jobs:
           env_key = "OPENAI_API_KEY"
           wire_api = "responses"
           EOF
-          timeout 120 codex exec --sandbox danger-full-access --skip-git-repo-check --model gpt-6.1-sol -- "Jawab persis: CODEX_OK" 2>&1 | tail -50
+          timeout 120 codex exec --config 'approval_policy="never"' --sandbox danger-full-access --skip-git-repo-check --model gpt-6.1-sol -- "Jawab persis: CODEX_OK" < /dev/null 2>&1 | tail -50
