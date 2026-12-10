@@ -1,0 +1,28 @@
+name: Codex debug
+on: workflow_dispatch
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENAI_API_KEY: ${{ secrets.XINGCHI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install -g @openai/codex@latest
+      - name: Codex one prompt
+        run: |
+          mkdir -p ~/.codex
+          cat > ~/.codex/config.toml <<'EOF'
+          model = "gpt-6.1-sol"
+          model_provider = "xingchi"
+          model_reasoning_effort = "high"
+          [model_providers.xingchi]
+          name = "Xingchi"
+          base_url = "https://api.xingchiapi.com/v1"
+          env_key = "OPENAI_API_KEY"
+          wire_api = "responses"
+          EOF
+          timeout 120 codex exec --sandbox danger-full-access --skip-git-repo-check --model gpt-6.1-sol -- "Jawab persis: CODEX_OK" 2>&1 | tail -50
