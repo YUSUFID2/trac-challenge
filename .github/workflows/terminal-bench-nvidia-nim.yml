@@ -102,7 +102,7 @@ jobs:
           model_list:
             - model_name: "$NVIDIA_NIM_MODEL"
               litellm_params:
-                model: "openai/$NVIDIA_NIM_MODEL"
+                model: "nvidia_nim/$NVIDIA_NIM_MODEL"
                 api_base: "https://integrate.api.nvidia.com/v1"
                 api_key: os.environ/NVIDIA_API_KEY
           general_settings:
