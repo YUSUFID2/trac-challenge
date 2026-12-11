@@ -38,7 +38,7 @@ class NineRouterAgent(CodexAgent):
             "\n"
             "[model_providers.ninerouter]\n"
             'name = "9Router"\n'
-            'base_url = "http://host.docker.internal:20128/v1"\n'
+            'base_url = "http://172.17.0.1:20128/v1"\n'
             'env_key = "OPENAI_API_KEY"\n'
             'wire_api = "responses"\n'
         )
