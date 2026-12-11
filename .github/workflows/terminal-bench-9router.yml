@@ -1,0 +1,62 @@
+name: Terminal-Bench 9Router comparator
+
+on:
+  workflow_dispatch:
+    inputs:
+      n_tasks:
+        description: "Number of tasks (empty = all tasks)"
+        required: false
+        default: ""
+      task_id:
+        description: "Task ID (empty = all tasks)"
+        required: false
+        default: ""
+
+jobs:
+  terminal-bench-9router:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      OPENAI_API_KEY: local-9router
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start 9Router
+        run: |
+          if [ -z "$OPENROUTER_API_KEY" ]; then echo "OPENROUTER_API_KEY secret is missing"; exit 1; fi
+          docker run -d --name 9router -p 20128:20128 -e DATA_DIR=/app/data -e HOSTNAME=0.0.0.0 decolua/9router:latest
+          for i in $(seq 1 60); do curl -fsS http://localhost:20128/api/health && break || sleep 2; done
+          curl -fsS http://localhost:20128/api/health
+      - name: Configure OpenRouter provider in 9Router
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          body=json.dumps({"provider":"openrouter","apiKey":os.environ["OPENROUTER_API_KEY"],"name":"OpenRouter free","defaultModel":"nvidia/nemotron-3.5-lightning:free"}).encode()
+          req=urllib.request.Request("http://localhost:20128/api/providers",data=body,headers={"Content-Type":"application/json"},method="POST")
+          with urllib.request.urlopen(req,timeout=30) as r:
+              print("provider status",r.status)
+          PY
+          curl -fsS http://localhost:20128/v1/models | head -c 2000; echo
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Terminal-Bench
+        run: pip install terminal-bench==0.2.18
+      - name: Run 9Router benchmark
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          args=()
+          if [ -n "${{ inputs.n_tasks }}" ]; then args+=(--n-tasks "${{ inputs.n_tasks }}"); fi
+          if [ -n "${{ inputs.task_id }}" ]; then args+=(--task-id "${{ inputs.task_id }}"); fi
+          tb run -d terminal-bench-core==0.1.1 --n-concurrent 1 --agent-import-path nine_router_agent:NineRouterAgent --model openrouter/nvidia/nemotron-3.5-lightning:free "${args[@]}"
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-bench-9router-results
+          path: runs/
+          if-no-files-found: ignore
+      - name: 9Router logs
+        if: always()
+        run: docker logs 9router | tail -100
