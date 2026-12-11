@@ -11,10 +11,10 @@ on:
         description: "Task ID (empty = all tasks)"
         required: false
         default: ""
-    task_ids:
-      description: "Task IDs (comma-separated)"
-      required: false
-      default: ""
+      task_ids:
+        description: "Task IDs (comma-separated)"
+        required: false
+        default: ""
 
 jobs:
   terminal-bench-9router:
