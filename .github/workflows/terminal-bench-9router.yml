@@ -26,18 +26,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
-      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      XINGCHI_API_KEY: ${{ secrets.XINGCHI_API_KEY }}
+      
+      
       OPENAI_API_KEY: local-9router
     steps:
       - uses: actions/checkout@v4
       - name: Start 9Router
         run: |
-          if [ -z "$OPENROUTER_API_KEY" ]; then echo "OPENROUTER_API_KEY secret is missing"; exit 1; fi
+          
           docker run -d --name 9router -p 20128:20128 -e DATA_DIR=/app/data -e HOSTNAME=0.0.0.0 -e INITIAL_PASSWORD=local-benchmark-password decolua/9router:latest
           for i in $(seq 1 60); do curl -fsS http://localhost:20128/api/health && break || sleep 2; done
           curl -fsS http://localhost:20128/api/health
-      - name: Configure OpenRouter provider in 9Router
+      - name: Configure benchmark-free combo in 9Router
         run: |
           python3 - <<'PY'
           import json, os, re, urllib.request
@@ -52,13 +52,13 @@ jobs:
           if not match:
               raise SystemExit("auth_token cookie missing")
           cookie = match.group(0)
-          with post("/api/provider-nodes", {"name": "Xingchi", "prefix": "xc", "apiType": "responses", "baseUrl": "https://api.xingchiapi.com/v1"}, {"Cookie": cookie}) as r:
-              print("provider-node status", r.status)
-              node_data = json.load(r)
-          node_id = node_data.get("node", node_data)["id"]
-          with post("/api/providers", {"provider": node_id, "apiKey": os.environ["XINGCHI_API_KEY"], "name": "Xingchi"}, {"Cookie": cookie}) as r:
-              print("xingchi provider status", r.status)
-          with post("/api/combos", {"name": "benchmark-free", "models": ["xc/gpt-6.1-sol", "oc/muse-spark-1.3-contributor-free", "oc/union-alpha", "mmf/mimo-auto"]}, {"Cookie": cookie}) as r:
+
+
+
+
+
+
+          with post("/api/combos", {"name": "benchmark-free", "models": ["oc/muse-spark-1.3-contributor-free", "oc/union-alpha", "mmf/mimo-auto"]}, {"Cookie": cookie}) as r:
               print("combo status", r.status)
           with post("/api/keys", {"name": "benchmark"}, {"Cookie": cookie}) as r:
               print("key status", r.status)
