@@ -15,9 +15,12 @@ on:
         description: "Task IDs (comma-separated)"
         required: false
         default: ""
+      
       n_concurrent:
-      default: "1"
-
+        description: "Concurrent tasks"
+        required: false
+        default: "1"
+      
 jobs:
   terminal-bench-9router:
     runs-on: ubuntu-latest
