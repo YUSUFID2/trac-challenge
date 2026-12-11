@@ -42,9 +42,11 @@ jobs:
           if not match:
               raise SystemExit("auth_token cookie missing")
           cookie = match.group(0)
-          with post("/api/providers", {"provider": "openrouter", "apiKey": os.environ["OPENROUTER_API_KEY"], "name": "OpenRouter free", "defaultModel": "nvidia/nemotron-3.5-lightning:free"}, {"Cookie": cookie}) as r:
-              print("provider status", r.status)
-          with post("/api/combos", {"name": "benchmark-free", "models": ["oc/muse-spark-1.3-contributor-free", "oc/union-alpha", "openrouter/nvidia/nemotron-3.5-lightning:free"]}, {"Cookie": cookie}) as r:
+          with post("/api/providers", {"provider": "opencode", "apiKey": "free", "name": "OpenCode Free"}, {"Cookie": cookie}) as r:
+              print("opencode provider status", r.status)
+          with post("/api/providers", {"provider": "mimo-free", "apiKey": "free", "name": "MiMo Free"}, {"Cookie": cookie}) as r:
+              print("mimo-free provider status", r.status)
+          with post("/api/combos", {"name": "benchmark-free", "models": ["oc/muse-spark-1.3-contributor-free", "oc/union-alpha", "mmf/mimo-auto"]}, {"Cookie": cookie}) as r:
               print("combo status", r.status)
           with post("/api/keys", {"name": "benchmark"}, {"Cookie": cookie}) as r:
               print("key status", r.status)
