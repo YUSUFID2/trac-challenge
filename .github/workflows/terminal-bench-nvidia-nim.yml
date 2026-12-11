@@ -1,0 +1,176 @@
+name: Terminal-Bench NVIDIA NIM
+
+# Comparator for the combo (9Router) run: same Terminal-Bench harness
+# (terminal-bench-core==0.1.1, terminal-bench==0.2.18) and same Codex agent,
+# but the model is a free external model on NVIDIA NIM.
+# Upstream endpoint: https://integrate.api.nvidia.com/v1
+# Key: GitHub secret NVIDIA_API_KEY (never printed; mapped to OPENAI_API_KEY
+# for the Codex agent, exactly how the combo agent receives its key).
+# Codex only speaks the Responses wire API. This workflow first probes
+# NVIDIA NIM directly; if /v1/responses is not available it starts a local
+# LiteLLM translator (Responses -> Chat Completions) whose upstream is
+# https://integrate.api.nvidia.com/v1, analogous to the local 9Router in
+# the combo run. No OpenRouter, no Xingchi.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "NVIDIA NIM model id"
+        required: true
+        default: "z-ai/glm-5.3-flash"
+      n_tasks:
+        description: "Number of tasks when task_id/task_ids empty"
+        required: true
+        default: "80"
+      task_id:
+        description: "Single task id, e.g. hello-world"
+        required: false
+        default: ""
+      task_ids:
+        description: "Comma-separated task ids"
+        required: false
+        default: ""
+      n_concurrent:
+        description: "Concurrent tasks (comparator uses 1)"
+        required: true
+        default: "1"
+
+jobs:
+  terminal-bench-nvidia-nim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Probe NVIDIA NIM endpoint
+        env:
+          INPUT_MODEL: ${{ inputs.model }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys, urllib.error, urllib.request
+          key = os.environ.get("NVIDIA_API_KEY", "")
+          if not key:
+              print("::error::GitHub secret NVIDIA_API_KEY is empty or missing")
+              sys.exit(1)
+          base = "https://integrate.api.nvidia.com/v1"
+          requested = os.environ["INPUT_MODEL"].strip()
+          candidates = []
+          for cand in (requested, requested.replace(".", "-"), requested.replace("glm-5-3", "glm-5.3")):
+              if cand and cand not in candidates:
+                  candidates.append(cand)
+          def post(path, payload):
+              req = urllib.request.Request(base + path, data=json.dumps(payload).encode(), headers={"Authorization": "Bearer " + key, "Content-Type": "application/json", "Accept": "application/json"}, method="POST")
+              try:
+                  with urllib.request.urlopen(req, timeout=180) as resp:
+                      return resp.status, resp.read().decode(errors="replace")
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode(errors="replace")
+              except Exception as e:
+                  return 0, type(e).__name__ + ": " + str(e)
+          selected = None
+          for cand in candidates:
+              status, body = post("/chat/completions", {"model": cand, "messages": [{"role": "user", "content": "Reply with OK"}], "temperature": 0, "max_tokens": 512})
+              print(f"chat/completions model={cand} status={status}")
+              print(body[:400])
+              if status == 200:
+                  selected = cand
+                  break
+          if not selected:
+              print("::error::No candidate model succeeded on NVIDIA NIM chat/completions")
+              sys.exit(1)
+          status, body = post("/responses", {"model": selected, "input": "Reply with OK", "max_output_tokens": 512})
+          print(f"responses model={selected} status={status}")
+          print(body[:400])
+          direct = status == 200
+          base_url = base if direct else "http://172.17.0.1:4000/v1"
+          with open(os.environ["GITHUB_ENV"], "a") as fh:
+              fh.write(f"NVIDIA_NIM_MODEL={selected}\n")
+              fh.write(f"NVIDIA_NIM_DIRECT_RESPONSES={'true' if direct else 'false'}\n")
+              fh.write(f"NVIDIA_NIM_BASE_URL={base_url}\n")
+          print(f"selected_model={selected} direct_responses={direct} codex_base_url={base_url}")
+          PY
+
+      - name: Start local Responses translator to NVIDIA NIM
+        if: env.NVIDIA_NIM_DIRECT_RESPONSES != 'true'
+        run: |
+          pip install -q "litellm[proxy]"
+          cat > litellm_config.yaml <<EOF
+          model_list:
+            - model_name: "$NVIDIA_NIM_MODEL"
+              litellm_params:
+                model: "openai/$NVIDIA_NIM_MODEL"
+                api_base: "https://integrate.api.nvidia.com/v1"
+                api_key: os.environ/NVIDIA_API_KEY
+          general_settings:
+            master_key: os.environ/NVIDIA_API_KEY
+          litellm_settings:
+            drop_params: true
+          EOF
+          nohup litellm --config litellm_config.yaml --host 0.0.0.0 --port 4000 > litellm.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:4000/health/liveliness > /dev/null; then
+              echo "translator up after ${i} tries"
+              break
+            fi
+            sleep 2
+          done
+          payload=$(jq -n --arg m "$NVIDIA_NIM_MODEL" '{model: $m, input: "Reply with OK", max_output_tokens: 512}')
+          status=$(curl -s -o /tmp/proxy_responses.json -w "%{http_code}" -X POST http://localhost:4000/v1/responses -H "Authorization: Bearer $NVIDIA_API_KEY" -H "Content-Type: application/json" -d "$payload")
+          echo "translator /v1/responses status=$status"
+          head -c 600 /tmp/proxy_responses.json; echo
+          if [ "$status" != "200" ]; then
+            tail -n 100 litellm.log || true
+            exit 1
+          fi
+          echo "container bridge check (diagnostic):"
+          docker run --rm curlimages/curl:latest -s -o /dev/null -w "bridge /v1/models status=%{http_code}\n" http://172.17.0.1:4000/v1/models -H "Authorization: Bearer $NVIDIA_API_KEY" || true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Terminal-Bench
+        run: |
+          pip install -q terminal-bench==0.2.18
+          python -m py_compile nvidia_nim_agent.py
+          tb --help | head -n 50
+
+      - name: Run Terminal-Bench NVIDIA NIM
+        env:
+          INPUT_N_TASKS: ${{ inputs.n_tasks }}
+          INPUT_TASK_ID: ${{ inputs.task_id }}
+          INPUT_TASK_IDS: ${{ inputs.task_ids }}
+          INPUT_N_CONCURRENT: ${{ inputs.n_concurrent }}
+        run: |
+          set -o pipefail
+          echo "model=$NVIDIA_NIM_MODEL endpoint=https://integrate.api.nvidia.com/v1 codex_base_url=$NVIDIA_NIM_BASE_URL direct_responses=$NVIDIA_NIM_DIRECT_RESPONSES n_concurrent=$INPUT_N_CONCURRENT"
+          ARGS=""
+          if [ -n "$INPUT_TASK_ID" ]; then
+            ARGS="--task-id $INPUT_TASK_ID"
+          elif [ -n "$INPUT_TASK_IDS" ]; then
+            IFS=',' read -ra IDS <<< "$INPUT_TASK_IDS"
+            for id in "${IDS[@]}"; do ARGS="$ARGS --task-id $id"; done
+          else
+            ARGS="--n-tasks $INPUT_N_TASKS"
+          fi
+          echo "ARGS=$ARGS"
+          tb run -d terminal-bench-core==0.1.1 --agent-import-path nvidia_nim_agent:NvidiaNimAgent --model "$NVIDIA_NIM_MODEL" --n-concurrent "$INPUT_N_CONCURRENT" --output-path runs $ARGS 2>&1 | tee tb.log
+          echo "=== results.json files ==="
+          find runs -name results.json -print -exec cat {} \; || true
+
+      - name: Show translator log tail
+        if: always()
+        run: tail -n 50 litellm.log 2>/dev/null || echo "no translator log (direct NVIDIA NIM responses)"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-bench-nvidia-nim-results
+          path: runs/
+          retention-days: 14
+          if-no-files-found: ignore
