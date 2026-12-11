@@ -158,7 +158,7 @@ jobs:
             ARGS="--n-tasks $INPUT_N_TASKS"
           fi
           echo "ARGS=$ARGS"
-          tb run -d terminal-bench-core==0.1.1 --agent-import-path nvidia_nim_agent:NvidiaNimAgent --model "$NVIDIA_NIM_MODEL" --n-concurrent "$INPUT_N_CONCURRENT" --output-path runs $ARGS 2>&1 | tee tb.log
+          PYTHONPATH=$PWD tb run -d terminal-bench-core==0.1.1 --agent-import-path nvidia_nim_agent:NvidiaNimAgent --model "$NVIDIA_NIM_MODEL" --n-concurrent "$INPUT_N_CONCURRENT" --output-path runs $ARGS 2>&1 | tee tb.log
           echo "=== results.json files ==="
           find runs -name results.json -print -exec cat {} \; || true
 
