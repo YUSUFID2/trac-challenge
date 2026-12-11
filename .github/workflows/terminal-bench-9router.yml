@@ -44,6 +44,8 @@ jobs:
           cookie = match.group(0)
           with post("/api/providers", {"provider": "openrouter", "apiKey": os.environ["OPENROUTER_API_KEY"], "name": "OpenRouter free", "defaultModel": "nvidia/nemotron-3.5-lightning:free"}, {"Cookie": cookie}) as r:
               print("provider status", r.status)
+          with post("/api/combos", {"name": "benchmark-free", "models": ["oc/deepseek-v4-flash-free", "mmf/mimo-auto", "openrouter/nvidia/nemotron-3.5-lightning:free"]}, {"Cookie": cookie}) as r:
+              print("combo status", r.status)
           with post("/api/keys", {"name": "benchmark"}, {"Cookie": cookie}) as r:
               print("key status", r.status)
               data = json.load(r)
@@ -58,15 +60,15 @@ jobs:
       - name: Test 9Router endpoints
         run: |
           echo "== host POST /v1/chat/completions =="
-          status=$(curl -sS --max-time 60 -o /tmp/chat_body.txt -w "%{http_code}" -X POST http://localhost:20128/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" -d '{"model":"openrouter/nvidia/nemotron-3.5-lightning:free","messages":[{"role":"user","content":"Reply OK"}],"max_tokens":10}' || true)
+          status=$(curl -sS --max-time 60 -o /tmp/chat_body.txt -w "%{http_code}" -X POST http://localhost:20128/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" -d '{"model":"benchmark-free","messages":[{"role":"user","content":"Reply OK"}],"max_tokens":10}' || true)
           echo "HTTP status: $status"
           head -c 1000 /tmp/chat_body.txt || true; echo
           echo "== host POST /v1/responses =="
-          status=$(curl -sS --max-time 60 -o /tmp/responses_body.txt -w "%{http_code}" -X POST http://localhost:20128/v1/responses -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" -d '{"model":"openrouter/nvidia/nemotron-3.5-lightning:free","input":"Reply OK"}' || true)
+          status=$(curl -sS --max-time 60 -o /tmp/responses_body.txt -w "%{http_code}" -X POST http://localhost:20128/v1/responses -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" -d '{"model":"benchmark-free","input":"Reply OK"}' || true)
           echo "HTTP status: $status"
           head -c 1000 /tmp/responses_body.txt || true; echo
           echo "== container POST http://172.17.0.1:20128/v1/chat/completions =="
-          status=$(docker run --rm -v /tmp:/tmp curlimages/curl -sS --max-time 30 -o /tmp/container_body.txt -w "%{http_code}" -X POST http://172.17.0.1:20128/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" -d '{"model":"openrouter/nvidia/nemotron-3.5-lightning:free","messages":[{"role":"user","content":"Reply OK"}],"max_tokens":10}' || true)
+          status=$(docker run --rm -v /tmp:/tmp curlimages/curl -sS --max-time 30 -o /tmp/container_body.txt -w "%{http_code}" -X POST http://172.17.0.1:20128/v1/chat/completions -H "Authorization: Bearer $OPENAI_API_KEY" -H "Content-Type: application/json" -d '{"model":"benchmark-free","messages":[{"role":"user","content":"Reply OK"}],"max_tokens":10}' || true)
           echo "HTTP status: $status"
           head -c 1000 /tmp/container_body.txt || true; echo
       - uses: actions/setup-python@v5
@@ -81,7 +83,7 @@ jobs:
           args=()
           if [ -n "${{ inputs.n_tasks }}" ]; then args+=(--n-tasks "${{ inputs.n_tasks }}"); fi
           if [ -n "${{ inputs.task_id }}" ]; then args+=(--task-id "${{ inputs.task_id }}"); fi
-          tb run -d terminal-bench-core==0.1.1 --n-concurrent 1 --agent-import-path nine_router_agent:NineRouterAgent --model openrouter/nvidia/nemotron-3.5-lightning:free "${args[@]}"
+          tb run -d terminal-bench-core==0.1.1 --n-concurrent 1 --agent-import-path nine_router_agent:NineRouterAgent --model benchmark-free "${args[@]}"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
