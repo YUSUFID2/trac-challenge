@@ -24,19 +24,37 @@ jobs:
       - name: Start 9Router
         run: |
           if [ -z "$OPENROUTER_API_KEY" ]; then echo "OPENROUTER_API_KEY secret is missing"; exit 1; fi
-          docker run -d --name 9router -p 20128:20128 -e DATA_DIR=/app/data -e HOSTNAME=0.0.0.0 decolua/9router:latest
+          docker run -d --name 9router -p 20128:20128 -e DATA_DIR=/app/data -e HOSTNAME=0.0.0.0 -e INITIAL_PASSWORD=local-benchmark-password decolua/9router:latest
           for i in $(seq 1 60); do curl -fsS http://localhost:20128/api/health && break || sleep 2; done
           curl -fsS http://localhost:20128/api/health
       - name: Configure OpenRouter provider in 9Router
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
-          body=json.dumps({"provider":"openrouter","apiKey":os.environ["OPENROUTER_API_KEY"],"name":"OpenRouter free","defaultModel":"nvidia/nemotron-3.5-lightning:free"}).encode()
-          req=urllib.request.Request("http://localhost:20128/api/providers",data=body,headers={"Content-Type":"application/json"},method="POST")
-          with urllib.request.urlopen(req,timeout=30) as r:
-              print("provider status",r.status)
+          import json, os, re, urllib.request
+          def post(path, payload, headers=None):
+              body = json.dumps(payload).encode()
+              req = urllib.request.Request("http://localhost:20128" + path, data=body, headers={"Content-Type": "application/json", **(headers or {})}, method="POST")
+              return urllib.request.urlopen(req, timeout=30)
+          with post("/api/auth/login", {"password": "local-benchmark-password"}) as r:
+              print("login status", r.status)
+              set_cookie = r.headers.get("Set-Cookie", "")
+          match = re.search(r"auth_token=[^;]+", set_cookie)
+          if not match:
+              raise SystemExit("auth_token cookie missing")
+          cookie = match.group(0)
+          with post("/api/providers", {"provider": "openrouter", "apiKey": os.environ["OPENROUTER_API_KEY"], "name": "OpenRouter free", "defaultModel": "nvidia/nemotron-3.5-lightning:free"}, {"Cookie": cookie}) as r:
+              print("provider status", r.status)
+          with post("/api/keys", {"name": "benchmark"}, {"Cookie": cookie}) as r:
+              print("key status", r.status)
+              data = json.load(r)
+          key = data["key"] if "key" in data else data["data"]["key"]
+          print(f"::add-mask::{key}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as f:
+              f.write(f"OPENAI_API_KEY={key}\n")
+          req = urllib.request.Request("http://localhost:20128/v1/models", headers={"Authorization": f"Bearer {key}"})
+          with urllib.request.urlopen(req, timeout=30) as r:
+              print(r.read(2000).decode("utf-8", "replace"))
           PY
-          curl -fsS http://localhost:20128/v1/models | head -c 2000; echo
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
