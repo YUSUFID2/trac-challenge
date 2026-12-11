@@ -57,15 +57,19 @@ class OpenRouterNemotronAgent(CodexAgent):
             ),
             TerminalCommand(
                 command=(
-                    "timeout 300 codex exec --config 'approval_policy=\"never\"' "
+                    "for attempt in 1 2 3; do "
+                    "timeout 240 codex exec --config 'approval_policy=\"never\"' "
                     "--sandbox danger-full-access "
                     "--skip-git-repo-check "
                     f"--model {MODEL} "
                     "-- "
-                    f"{escaped_instruction} < /dev/null"
+                    f"{escaped_instruction} < /dev/null && break; "
+                    "echo \"Nemotron attempt $attempt failed; waiting 90s for free-tier rate limit\"; "
+                    "sleep 90; "
+                    "done"
                 ),
                 min_timeout_sec=0.0,
-                max_timeout_sec=320.0,
+                max_timeout_sec=950.0,
                 block=True,
                 append_enter=True,
             ),
