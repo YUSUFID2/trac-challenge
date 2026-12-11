@@ -11,6 +11,10 @@ on:
         description: "Task ID (empty = all tasks)"
         required: false
         default: ""
+    task_ids:
+      description: "Task IDs (comma-separated)"
+      required: false
+      default: ""
 
 jobs:
   terminal-bench-9router:
@@ -88,6 +92,7 @@ jobs:
           args=()
           if [ -n "${{ inputs.n_tasks }}" ]; then args+=(--n-tasks "${{ inputs.n_tasks }}"); fi
           if [ -n "${{ inputs.task_id }}" ]; then args+=(--task-id "${{ inputs.task_id }}"); fi
+          if [ -n "${{ inputs.task_ids }}" ]; then args=(); for id in $(echo "${{ inputs.task_ids }}" | tr ',' ' '); do args+=(--task-id "$id"); done; fi
           tb run -d terminal-bench-core==0.1.1 --n-concurrent 1 --agent-import-path nine_router_agent:NineRouterAgent --model benchmark-free "${args[@]}"
       - name: Upload results
         if: always()
