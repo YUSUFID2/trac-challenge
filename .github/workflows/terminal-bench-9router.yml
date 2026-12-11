@@ -44,7 +44,7 @@ jobs:
           cookie = match.group(0)
           with post("/api/providers", {"provider": "openrouter", "apiKey": os.environ["OPENROUTER_API_KEY"], "name": "OpenRouter free", "defaultModel": "nvidia/nemotron-3.5-lightning:free"}, {"Cookie": cookie}) as r:
               print("provider status", r.status)
-          with post("/api/combos", {"name": "benchmark-free", "models": ["oc/deepseek-v4-flash-free", "mmf/mimo-auto", "openrouter/nvidia/nemotron-3.5-lightning:free"]}, {"Cookie": cookie}) as r:
+          with post("/api/combos", {"name": "benchmark-free", "models": ["oc/muse-spark-1.3-contributor-free", "oc/union-alpha", "openrouter/nvidia/nemotron-3.5-lightning:free"]}, {"Cookie": cookie}) as r:
               print("combo status", r.status)
           with post("/api/keys", {"name": "benchmark"}, {"Cookie": cookie}) as r:
               print("key status", r.status)
