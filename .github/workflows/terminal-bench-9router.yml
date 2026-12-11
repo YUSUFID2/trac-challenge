@@ -15,6 +15,8 @@ on:
         description: "Task IDs (comma-separated)"
         required: false
         default: ""
+      n_concurrent:
+      default: "1"
 
 jobs:
   terminal-bench-9router:
@@ -93,7 +95,7 @@ jobs:
           if [ -n "${{ inputs.n_tasks }}" ]; then args+=(--n-tasks "${{ inputs.n_tasks }}"); fi
           if [ -n "${{ inputs.task_id }}" ]; then args+=(--task-id "${{ inputs.task_id }}"); fi
           if [ -n "${{ inputs.task_ids }}" ]; then args=(); for id in $(echo "${{ inputs.task_ids }}" | tr ',' ' '); do args+=(--task-id "$id"); done; fi
-          tb run -d terminal-bench-core==0.1.1 --n-concurrent 1 --agent-import-path nine_router_agent:NineRouterAgent --model benchmark-free "${args[@]}"
+          tb run -d terminal-bench-core==0.1.1 --n-concurrent "${{ inputs.n_concurrent }}" --agent-import-path nine_router_agent:NineRouterAgent --model benchmark-free "${args[@]}"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
