@@ -47,7 +47,7 @@ jobs:
           if [ -n "${{ inputs.task_id }}" ]; then
             args+=(--task-id "${{ inputs.task_id }}")
           fi
-          tb run -d terminal-bench-core==0.1.1 --agent-import-path openrouter_nemotron_agent:OpenRouterNemotronAgent --model openrouter/nvidia/nemotron-3.5-lightning:free "${args[@]}"
+          tb run -d terminal-bench-core==0.1.1 --n-concurrent 1 --agent-import-path openrouter_nemotron_agent:OpenRouterNemotronAgent --model openrouter/nvidia/nemotron-3.5-lightning:free "${args[@]}"
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
